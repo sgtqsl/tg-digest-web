@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>Telegram 群未读总结 · 点群即总结</title>
+<style>
+  :root {
+    --bg: #0b1220;
+    --panel: #121b2e;
+    --card: #17233a;
+    --card-hover: #1e2d4a;
+    --border: #253555;
+    --text: #e9eefb;
+    --muted: #93a4c3;
+    --accent: #4f8cff;
+    --accent-soft: rgba(79, 140, 255, .16);
+    --green: #34d17b;
+    --green-soft: rgba(52, 209, 123, .14);
+    --red: #ff6b6b;
+    --red-soft: rgba(255, 107, 107, .14);
+    --amber: #ffc65c;
+    --amber-soft: rgba(255, 198, 92, .14);
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { font-size: 16px; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(1200px 600px at 50% -10%, #16233d 0%, var(--bg) 55%) fixed;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    line-height: 1.5;
+    padding-bottom: calc(32px + env(safe-area-inset-bottom));
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 20px 16px 0; }
+  header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0 16px; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand .logo {
+    width: 38px; height: 38px; border-radius: 12px; flex: none;
+    background: linear-gradient(135deg, #4f8cff, #8f6bff);
+    display: grid; place-items: center; font-size: 19px;
+    box-shadow: 0 6px 18px rgba(79, 140, 255, .35);
+  }
+  .brand h1 { font-size: 18px; font-weight: 700; margin: 0; letter-spacing: .2px; }
+  .brand p { font-size: 12px; margin: 1px 0 0; color: var(--muted); }
+  .token-btn {
+    flex: none; display: inline-flex; align-items: center; gap: 6px;
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    border-radius: 999px; padding: 8px 13px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .token-btn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 3px var(--red-soft); }
+  .token-btn .dot.ok { background: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+  .token-btn:active { transform: scale(.98); }
+
+  .banner {
+    display: none; gap: 10px; align-items: flex-start;
+    background: var(--amber-soft); border: 1px solid rgba(255, 198, 92, .35);
+    color: #ffe2a6; border-radius: var(--radius); padding: 12px 14px; font-size: 13.5px; margin-bottom: 14px;
+  }
+  .banner.show { display: flex; }
+  .banner button {
+    flex: none; background: var(--amber); color: #2b2000; border: 0; border-radius: 10px;
+    padding: 6px 10px; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+
+  section h2 { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .6px; margin: 20px 4px 10px; text-transform: uppercase; }
+
+  .status-card {
+    display: flex; gap: 12px; align-items: flex-start;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px 16px; min-height: 68px;
+  }
+  .status-card .icon { font-size: 20px; line-height: 26px; flex: none; width: 26px; text-align: center; }
+  .status-body { min-width: 0; flex: 1; }
+  .status-title { font-size: 15px; font-weight: 700; }
+  .status-title.state-success { color: var(--green); }
+  .status-title.state-error { color: var(--red); }
+  .status-title.state-running { color: var(--accent); }
+  .status-title.state-queued { color: var(--amber); }
+  .status-detail { font-size: 13px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+  .status-detail a { color: var(--accent); }
+  .spinner {
+    display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.25); border-top-color: var(--accent);
+    animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  @media (min-width: 560px) { .groups { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .group-cell { position: relative; display: flex; }
+  .group-card {
+    position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+    width: 100%; min-height: 108px; padding: 14px; text-align: left;
+    background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius);
+    cursor: pointer; transition: background .15s, border-color .15s, transform .08s;
+    font: inherit;
+  }
+  .group-card:hover { background: var(--card-hover); border-color: #34508a; }
+  .group-card:active { transform: scale(.985); }
+  .group-card:disabled { opacity: .5; cursor: not-allowed; }
+  .group-card:focus-visible, .all-btn:focus-visible, button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  .group-card .avatar {
+    width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center;
+    background: var(--accent-soft); color: #a9c6ff; font-size: 13px; font-weight: 800; letter-spacing: .3px;
+  }
+  .group-card .gname { font-size: 14.5px; font-weight: 700; line-height: 1.35; word-break: break-word; }
+  .group-card .ghandle { font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+  .group-card .try { margin-top: auto; font-size: 12px; font-weight: 700; color: var(--accent); }
+  .group-cell .remove {
+    position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%;
+    border: 1px solid var(--border); background: rgba(11,18,32,.7); color: var(--muted);
+    font-size: 14px; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0;
+  }
+  .group-cell .remove:hover { color: var(--red); border-color: var(--red); }
+
+  .all-btn {
+    margin-top: 12px; width: 100%; padding: 15px 16px; border-radius: var(--radius);
+    border: 1px solid rgba(79, 140, 255, .45);
+    background: linear-gradient(135deg, rgba(79,140,255,.22), rgba(143,107,255,.18));
+    color: var(--text); font-size: 15px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .all-btn:hover { border-color: var(--accent); }
+  .all-btn:active { transform: scale(.99); }
+  .all-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .all-btn small { font-weight: 500; color: var(--muted); font-size: 12px; }
+
+  details.add-group { margin-top: 12px; background: var(--panel); border: 1px dashed var(--border); border-radius: var(--radius); }
+  details.add-group summary {
+    cursor: pointer; padding: 13px 16px; font-size: 14px; font-weight: 600; color: var(--text);
+    list-style: none; display: flex; align-items: center; gap: 8px;
+  }
+  details.add-group summary::-webkit-details-marker { display: none; }
+  details.add-group summary .plus { color: var(--accent); font-size: 18px; line-height: 1; }
+  .add-form { padding: 0 16px 16px; display: grid; gap: 10px; }
+  .add-form label { font-size: 12px; color: var(--muted); display: grid; gap: 5px; }
+  .field {
+    width: 100%; padding: 11px 12px; border-radius: 11px; border: 1px solid var(--border);
+    background: #0e1729; color: var(--text); font-size: 15px; font: inherit;
+  }
+  .field::placeholder { color: #5f7092; }
+  .btn-primary {
+    padding: 11px 16px; border-radius: 11px; border: 0; background: var(--accent); color: #fff;
+    font-size: 14.5px; font-weight: 700; cursor: pointer;
+  }
+  .btn-primary:active { transform: scale(.99); }
+  .btn-primary:disabled { opacity: .55; cursor: not-allowed; }
+  .btn-ghost {
+    padding: 11px 16px; border-radius: 11px; border: 1px solid var(--border); background: transparent;
+    color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .form-hint { font-size: 12px; color: var(--muted); margin: 0; }
+  .form-error { font-size: 12.5px; color: var(--red); margin: 0; min-height: 0; }
+
+  .runs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .run-item {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 13px; padding: 11px 13px;
+  }
+  .run-item .pill {
+    flex: none; font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+  }
+  .pill.success { background: var(--green-soft); color: var(--green); }
+  .pill.failure, .pill.cancelled, .pill.timed_out, .pill.startup_failure { background: var(--red-soft); color: var(--red); }
+  .pill.in_progress { background: var(--accent-soft); color: #9fc1ff; }
+  .pill.queued, .pill.waiting, .pill.pending, .pill.requested { background: var(--amber-soft); color: var(--amber); }
+  .pill.unknown { background: rgba(147,164,195,.14); color: var(--muted); }
+  .run-item .meta { flex: 1; min-width: 0; }
+  .run-item .rtitle { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .run-item .rtime { font-size: 12px; color: var(--muted); }
+  .run-item a.view { flex: none; font-size: 12.5px; color: var(--accent); text-decoration: none; font-weight: 600; }
+  .empty-runs { font-size: 13px; color: var(--muted); padding: 12px 4px; }
+
+  footer { margin-top: 26px; text-align: center; font-size: 12px; color: #6f80a0; line-height: 1.7; }
+  footer a { color: var(--muted); }
+
+  /* Token modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(4, 8, 16, .72); backdrop-filter: blur(3px);
+    display: flex; align-items: flex-end; justify-content: center; padding: 0; z-index: 50;
+  }
+  .modal-backdrop[hidden] { display: none; }
+  @media (min-width: 560px) { .modal-backdrop { align-items: center; padding: 20px; } }
+  .modal {
+    width: 100%; max-width: 540px; max-height: 88vh; overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 20px 20px 0 0; padding: 18px 18px calc(20px + env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 40px rgba(0,0,0,.5);
+  }
+  @media (min-width: 560px) { .modal { border-radius: 20px; padding-bottom: 20px; } }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+  .modal-head h3 { margin: 0; font-size: 17px; }
+  .modal-close { background: transparent; border: 0; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 4px 6px; }
+  .modal p { font-size: 13.5px; color: var(--muted); margin: 8px 0; }
+  .guide { margin: 10px 0 14px; padding: 12px 14px 12px 30px; background: #0e1729; border: 1px solid var(--border); border-radius: 13px; font-size: 13.5px; color: #c8d4ec; }
+  .guide li { margin: 5px 0; }
+  .guide code, .modal code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px;
+    background: rgba(79,140,255,.12); color: #a9c6ff; padding: 1px 5px; border-radius: 5px; word-break: break-word;
+  }
+  .guide a { color: var(--accent); }
+  .token-row { display: flex; gap: 8px; margin: 8px 0 10px; }
+  .token-row .field { flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; }
+  .icon-btn { flex: none; width: 46px; border-radius: 11px; border: 1px solid var(--border); background: #0e1729; color: var(--muted); cursor: pointer; font-size: 16px; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 12px; }
+  .modal-actions .btn-primary { flex: 1; }
+  .token-msg { font-size: 12.5px; min-height: 18px; margin: 8px 0 0; color: var(--muted); }
+  .token-msg.ok { color: var(--green); }
+  .token-msg.err { color: var(--red); }
+  .saved-note { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">✈️</div>
+      <div>
+        <h1>Telegram 群未读总结</h1>
+        <p>点哪个群，就总结哪个群的新未读</p>
+      </div>
+    </div>
+    <button id="tokenBtn" class="token-btn" type="button" aria-label="Token 设置">
+      <span id="tokenDot" class="dot" aria-hidden="true"></span>
+      <span>Token 设置</span>
+    </button>
+  </header>
+
+  <div id="tokenBanner" class="banner" role="status">
+    <span>还没有保存 GitHub Token。先点右边按钮按引导填一次（只存在本机浏览器），之后点群就能直接总结。</span>
+    <button id="bannerSetup" type="button">去设置</button>
+  </div>
+
+  <section aria-labelledby="statusHeading">
+    <h2 id="statusHeading">运行状态</h2>
+    <div class="status-card" aria-live="polite">
+      <div class="icon" id="statusIcon" aria-hidden="true">💤</div>
+      <div class="status-body">
+        <div class="status-title" id="statusTitle">待命中</div>
+        <div class="status-detail" id="statusDetail">选择一个群组，就会触发 GitHub Actions 立刻总结该群未读，发到你的 Telegram「我的收藏」并标已读。</div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="groupsHeading">
+    <h2 id="groupsHeading">选择群组</h2>
+    <div class="groups" id="groupGrid"></div>
+    <button id="allBtn" class="all-btn" type="button">
+      <span>📚 总结全部群</span>
+      <small>（config.yml 里的全部群）</small>
+    </button>
+
+    <details class="add-group" id="addGroupDetails">
+      <summary><span class="plus" aria-hidden="true">＋</span> 添加群组</summary>
+      <form id="addGroupForm" class="add-form" novalidate>
+        <label>
+          群名称（自己认得出就行）
+          <input id="groupNameInput" class="field" type="text" maxlength="40" placeholder="例如：老王技术交流分享群" autocomplete="off">
+        </label>
+        <label>
+          群用户名或 ID
+          <input id="groupChatInput" class="field" type="text" maxlength="80" placeholder="@username 或 -1001234567890" autocapitalize="off" autocorrect="off" spellcheck="false">
+        </label>
+        <p class="form-hint">公开群填 <code>@用户名</code>；私密群填以 <code>-100</code> 开头的完整数字 ID。需要你的 Telegram 账号已在群里且能直接看到该群。</p>
+        <p id="addGroupError" class="form-error" role="alert"></p>
+        <button class="btn-primary" type="submit">保存群组</button>
+      </form>
+    </details>
+  </section>
+
+  <section aria-labelledby="runsHeading">
+    <h2 id="runsHeading">最近 5 次运行</h2>
+    <ul class="runs" id="runsList"></ul>
+    <div id="runsEmpty" class="empty-runs">保存 Token 后这里会显示最近的运行记录。</div>
+  </section>
+
+  <footer>
+    <div>Token 只保存在本机浏览器（localStorage），只发给 api.github.com。</div>
+    <div>工作流：<a href="https://github.com/sgtqsl/svodka-unread/actions/workflows/daily.yml" target="_blank" rel="noopener">sgtqsl/svodka-unread · Daily digest ↗</a></div>
+  </footer>
+</div>
+
+<!-- Token 设置面板 -->
+<div id="tokenModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tokenModalTitle" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="tokenModalTitle">GitHub Token 设置</h3>
+      <button id="tokenModalClose" class="modal-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <p>这个页面没有后端，点群时由你的浏览器直接调用 GitHub API 触发私有库里的总结工作流。需要一个只对这个仓库有 <code>Actions: Read and write</code> 权限的 Fine-grained Token，只保存在当前浏览器的 localStorage 里，不会进网页源码。</p>
+    <ol class="guide">
+      <li>打开 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained tokens → Generate new token ↗</a>（Token name 随意，Expiration 自定）。</li>
+      <li><strong>Repository access</strong> 选 <strong>Only select repositories</strong> → 勾选 <code>sgtqsl/svodka-unread</code>。</li>
+      <li><strong>Permissions → Repository permissions</strong>：仅需勾选 <code>Actions: Read and write</code>（<code>Metadata: Read-only</code> 会自动带上），其他都保持 No access。</li>
+      <li>点 Generate token，复制生成的 Token（<code>github_pat_…</code>）粘到下面。</li>
+    </ol>
+    <p id="tokenSavedNote" class="saved-note" hidden></p>
+    <div class="token-row">
+      <input id="tokenInput" class="field" type="password" placeholder="粘贴 Fine-grained GitHub Token" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="GitHub Token">
+      <button id="tokenToggle" class="icon-btn" type="button" aria-label="显示或隐藏 Token" title="显示 / 隐藏">👁</button>
+    </div>
+    <p id="tokenMsg" class="token-msg" role="status"></p>
+    <div class="modal-actions">
+      <button id="tokenSave" class="btn-primary" type="button">验证并保存</button>
+      <button id="tokenClear" class="btn-ghost" type="button">清除</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var OWNER = 'sgtqsl';
+  var REPO = 'svodka-unread';
+  var WORKFLOW = 'daily.yml';
+  var API_ROOT = 'https://api.github.com';
+  var WORKFLOW_API = API_ROOT + '/repos/' + OWNER + '/' + REPO + '/actions/workflows/' + WORKFLOW;
+  var LS_TOKEN = 'tg_digest_pat_v1';
+  var LS_GROUPS = 'tg_digest_custom_groups_v1';
+
+  var PRESET_GROUPS = [
+    { id: 'preset-cmliussss', name: 'CMLiussss 技术交流群', chat: '@cmliussss', short: 'CM', preset: true },
+    { id: 'preset-inficheesychat', name: 'InfiCheesy「交流群」', chat: '@inficheesychat', short: 'IC', preset: true }
+  ];
+
+  var POLL_MS = 4500;          // 每 4.5 秒查一次运行状态
+  var POLL_MAX_MS = 15 * 60 * 1000;
+  var APPEAR_WAIT_MS = 60000;  // 触发后 60 秒还没出现在运行列表就提示
+
+  var token = '';
+  var customGroups = [];
+  var trackedRun = null;       // 正在跟踪的本次触发 run
+  var pollTimer = null;
+  var polling = false;
+  var busy = false;
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function lsGet(key, fallback) {
+    try {
+      var v = localStorage.getItem(key);
+      return v === null ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+  function lsSet(key, val) {
+    try { localStorage.setItem(key, val); return true; } catch (e) { return false; }
+  }
+  function lsDel(key) {
+    try { localStorage.removeItem(key); } catch (e) {}
+  }
+
+  // ---------- Token ----------
+  function loadToken() {
+    token = (lsGet(LS_TOKEN, '') || '').trim();
+    renderTokenState();
+  }
+  function renderTokenState() {
+    var has = !!token;
+    $('tokenDot').classList.toggle('ok', has);
+    $('tokenBanner').classList.toggle('show', !has);
+    var note = $('tokenSavedNote');
+    if (has) {
+      note.hidden = false;
+      note.textContent = '已保存 Token（尾号 ' + token.slice(-4) + '）。留空则保持不变；粘贴新 Token 可替换。';
+    } else {
+      note.hidden = true;
+      note.textContent = '';
+    }
+  }
+
+  function authHeaders() {
+    return {
+      'Authorization': 'Bearer ' + token,
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+  }
+
+  function friendlyHttpError(status, body) {
+    var apiMsg = '';
+    try { apiMsg = (JSON.parse(body) || {}).message || ''; } catch (e) { apiMsg = ''; }
+    var base;
+    if (status === 401) base = 'Token 无效或已过期，请重新生成并保存';
+    else if (status === 403) base = '没有权限：请确认 Token 已勾选此仓库的 Actions: Read and write（也可能触及 GitHub 频率限制）';
+    else if (status === 404) base = '仓库或工作流找不到：请确认 Token 的 Repository access 包含 sgtqsl/svodka-unread';
+    else if (status === 422) base = '请求被 GitHub 拒绝（参数错误）';
+    else base = 'GitHub API 返回错误 ' + status;
+    return apiMsg ? base + '（' + apiMsg + '）' : base;
+  }
+
+  function apiFetch(path, opts) {
+    opts = opts || {};
+    var headers = authHeaders();
+    if (opts.headers) {
+      for (var k in opts.headers) { if (Object.prototype.hasOwnProperty.call(opts.headers, k)) headers[k] = opts.headers[k]; }
+    }
+    return fetch(API_ROOT + path, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body || undefined,
+      cache: 'no-store'
+    }).then(function (res) {
+      if (res.status === 204) return { ok: true, status: 204, data: null };
+      return res.text().then(function (text) {
+        if (!res.ok) {
+          var err = new Error(friendlyHttpError(res.status, text));
+          err.status = res.status;
+          throw err;
+        }
+        var data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+        return { ok: true, status: res.status, data: data };
+      });
+    });
+  }
+
+  // ---------- Status ----------
+  function setStatus(kind, title, detailHtml) {
+    var icon = $('statusIcon');
+    var titleEl = $('statusTitle');
+    var detailEl = $('statusDetail');
+    titleEl.className = 'status-title' + (kind ? ' state-' + kind : '');
+    titleEl.textContent = title;
+    detailEl.textContent = '';
+    if (detailHtml) detailEl.appendChild(detailHtml);
+    var icons = { idle: '💤', running: '⏳', queued: '🕒', success: '✅', error: '❌' };
+    icon.textContent = icons[kind] || '💤';
+  }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+
+  function setBusy(v) {
+    busy = v;
+    var nodes = document.querySelectorAll('.group-card, #allBtn');
+    for (var i = 0; i < nodes.length; i++) nodes[i].disabled = v;
+  }
+
+  // ---------- Groups ----------
+  function loadCustomGroups() {
+    customGroups = [];
+    var raw = lsGet(LS_GROUPS, '[]');
+    try {
+      var arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        for (var i = 0; i < arr.length; i++) {
+          var g = arr[i];
+          if (g && typeof g.name === 'string' && typeof g.chat === 'string' && g.chat) {
+            customGroups.push({ id: 'custom-' + (g.id || i), name: g.name || g.chat, chat: g.chat, short: '', preset: false });
+          }
+        }
+      }
+    } catch (e) { customGroups = []; }
+  }
+  function saveCustomGroups() {
+    var out = [];
+    for (var i = 0; i < customGroups.length; i++) {
+      var g = customGroups[i];
+      out.push({ id: g.id.replace(/^custom-/, ''), name: g.name, chat: g.chat });
+    }
+    lsSet(LS_GROUPS, JSON.stringify(out));
+  }
+
+  function initials(name, chat) {
+    var s = (name || chat || '?').trim();
+    if (/^[\x00-\x7F]+$/.test(s)) {
+      var parts = s.split(/\s+/);
+      return ((parts[0] || '?').charAt(0) + (parts[1] ? parts[1].charAt(0) : (parts[0] || '?').charAt(1) || '')).toUpperCase();
+    }
+    return s.slice(0, 1);
+  }
+
+  function renderGroups() {
+    var grid = $('groupGrid');
+    grid.textContent = '';
+    var all = PRESET_GROUPS.concat(customGroups);
+    all.forEach(function (g) {
+      var cell = el('div', 'group-cell');
+      var btn = el('button', 'group-card');
+      btn.type = 'button';
+      btn.setAttribute('data-chat', g.chat);
+      btn.setAttribute('aria-label', '总结 ' + g.name + ' 的未读消息');
+      var av = el('div', 'avatar', g.short || initials(g.name, g.chat));
+      av.setAttribute('aria-hidden', 'true');
+      var nm = el('div', 'gname', g.name);
+      var hd = el('div', 'ghandle', g.chat);
+      var tr = el('div', 'try', '点我总结 →');
+      btn.appendChild(av); btn.appendChild(nm); btn.appendChild(hd); btn.appendChild(tr);
+      btn.addEventListener('click', function () { triggerDigest(g.chat, g.name); });
+      cell.appendChild(btn);
+      if (!g.preset) {
+        var rm = el('button', 'remove', '×');
+        rm.type = 'button';
+        rm.setAttribute('aria-label', '删除群组 ' + g.name);
+        rm.title = '删除这个群组';
+        rm.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (!window.confirm('从列表移除「' + g.name + '」？（不影响 Telegram 和 config.yml）')) return;
+          customGroups = customGroups.filter(function (x) { return x.id !== g.id; });
+          saveCustomGroups();
+          renderGroups();
+        });
+        cell.appendChild(rm);
+      }
+      grid.appendChild(cell);
+    });
+    if (busy) setBusy(true);
+  }
+
+  function normalizeChat(raw) {
+    var v = (raw || '').trim();
+    if (!v) return { error: '请填写群用户名或 ID' };
+    if (/^https?:\/\/t\.me\//i.test(v)) v = '@' + v.replace(/^https?:\/\/t\.me\//i, '').split(/[/?#]/)[0];
+    else if (/^t\.me\//i.test(v)) v = '@' + v.replace(/^t\.me\//i, '').split(/[/?#]/)[0];
+    if (v.charAt(0) !== '@' && v.charAt(0) !== '-') v = '@' + v;
+    if (v.charAt(0) === '@') {
+      if (!/^@[A-Za-z0-9_]{3,64}$/.test(v)) return { error: '用户名格式不对：应为 @username（字母、数字、下划线，至少 3 位）' };
+      return { chat: v };
+    }
+    if (!/^-100\d{5,}$/.test(v)) return { error: '私密群 ID 格式不对：应以 -100 开头的完整数字 ID，例如 -1001234567890' };
+    return { chat: v };
+  }
+
+  // ---------- Recent runs ----------
+  function statusLabel(run) {
+    if (!run) return { text: '未知', cls: 'unknown' };
+    if (run.status === 'completed') {
+      if (run.conclusion === 'success') return { text: '完成', cls: 'success' };
+      if (run.conclusion === 'cancelled') return { text: '已取消', cls: 'cancelled' };
+      if (run.conclusion === 'timed_out') return { text: '超时', cls: 'timed_out' };
+      if (run.conclusion === 'skipped') return { text: '已跳过', cls: 'unknown' };
+      return { text: '失败', cls: 'failure' };
+    }
+    if (run.status === 'in_progress') return { text: '总结中', cls: 'in_progress' };
+    if (run.status === 'queued' || run.status === 'waiting' || run.status === 'pending' || run.status === 'requested') return { text: '排队中', cls: 'queued' };
+    return { text: run.status || '未知', cls: 'unknown' };
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function eventLabel(ev) {
+    if (ev === 'workflow_dispatch') return '手动触发';
+    if (ev === 'schedule') return '定时';
+    return ev || '';
+  }
+
+  function renderRuns(runs) {
+    var list = $('runsList');
+    var empty = $('runsEmpty');
+    list.textContent = '';
+    if (!runs || !runs.length) {
+      empty.hidden = false;
+      empty.textContent = token ? '还没有运行记录。点上面的群组试一次吧。' : '保存 Token 后这里会显示最近的运行记录。';
+      return;
+    }
+    empty.hidden = true;
+    runs.slice(0, 5).forEach(function (run) {
+      var li = el('li', 'run-item');
+      var st = statusLabel(run);
+      var pill = el('span', 'pill ' + st.cls, st.text);
+      var meta = el('div', 'meta');
+      var title = run.display_title || run.name || 'Daily digest';
+      var t = el('div', 'rtitle', title);
+      var sub = el('div', 'rtime', '#' + run.run_number + ' · ' + eventLabel(run.event) + ' · ' + fmtTime(run.created_at));
+      meta.appendChild(t); meta.appendChild(sub);
+      var a = el('a', 'view', '查看日志 ↗');
+      a.href = run.html_url;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      li.appendChild(pill); li.appendChild(meta); li.appendChild(a);
+      list.appendChild(li);
+    });
+  }
+
+  function fetchRecentRuns() {
+    if (!token) return Promise.resolve([]);
+    return apiFetch('/repos/' + OWNER + '/' + REPO + '/actions/workflows/' + WORKFLOW + '/runs?per_page=5')
+      .then(function (r) {
+        var runs = (r.data && r.data.workflow_runs) || [];
+        renderRuns(runs);
+        return runs;
+      });
+  }
+
+  function refreshRunsQuietly() {
+    if (!token) return;
+    fetchRecentRuns().catch(function (err) {
+      if (err && err.status === 401) {
+        // Token 失效时提醒一次，不打断当前页面
+        setStatus('error', 'Token 需要更新', el('span', '', err.message));
+      }
+    });
+  }
+
+  // ---------- Trigger & poll ----------
+  function statusDetailForRun(run, targetName) {
+    var frag = document.createDocumentFragment();
+    frag.appendChild(el('span', '', (targetName ? '群组：' + targetName + ' · ' : '') + '运行 #' + run.run_number + ' · ' + fmtTime(run.created_at) + ' · '));
+    var a = el('a', '', '打开运行页 ↗');
+    a.href = run.html_url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    frag.appendChild(a);
+    return frag;
+  }
+
+  function stopPolling() {
+    polling = false;
+    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+  }
+
+  function applyTrackedRun(run, targetName) {
+    var st = statusLabel(run);
+    if (run.status === 'completed') {
+      if (run.conclusion === 'success') {
+        setStatus('success', '完成，请去 Telegram「我的收藏」查看', statusDetailForRun(run, targetName));
+      } else {
+        var label = st.text === '失败' ? '失败' : ('失败（' + st.text + '）');
+        setStatus('error', label, statusDetailForRun(run, targetName));
+      }
+      return true;
+    }
+    if (run.status === 'in_progress') {
+      var f = document.createElement('span');
+      f.appendChild(el('span', 'spinner'));
+      f.appendChild(document.createTextNode('正在读取未读并用 AI 总结… '));
+      f.appendChild(statusDetailForRun(run, targetName));
+      setStatus('running', '总结中', f);
+    } else {
+      var f2 = document.createElement('span');
+      f2.appendChild(el('span', 'spinner'));
+      f2.appendChild(document.createTextNode('已进入队列，等待 GitHub 分配运行机… '));
+      f2.appendChild(statusDetailForRun(run, targetName));
+      setStatus('queued', '排队中', f2);
+    }
+    return false;
+  }
+
+  function beginPolling(knownIds, targetName, triggerTime) {
+    stopPolling();
+    polling = true;
+    var deadline = Date.now() + POLL_MAX_MS;
+    var appeared = false;
+
+    function tick() {
+      if (!polling) return;
+      if (Date.now() > deadline) {
+        stopPolling();
+        setBusy(false);
+        setStatus('error', '等待超时', el('span', '', '已触发但 15 分钟内没有等到结果，请直接去 GitHub Actions 查看。'));
+        return;
+      }
+      fetchRecentRuns().then(function (runs) {
+        if (!polling) return;
+        var found = null;
+        for (var i = 0; i < runs.length; i++) {
+          if (!knownIds[runs[i].id]) { found = runs[i]; break; }
+        }
+        if (found) {
+          appeared = true;
+          trackedRun = found;
+          var done = applyTrackedRun(found, targetName);
+          if (done) {
+            stopPolling();
+            setBusy(false);
+            return;
+          }
+        } else if (!appeared) {
+          var waitMs = Date.now() - triggerTime;
+          if (waitMs > APPEAR_WAIT_MS) {
+            var f = document.createElement('span');
+            f.appendChild(el('span', 'spinner'));
+            f.appendChild(document.createTextNode('已触发，但还没出现在运行列表里，继续等待…'));
+            setStatus('running', '已触发', f);
+          } else {
+            var f2 = document.createElement('span');
+            f2.appendChild(el('span', 'spinner'));
+            f2.appendChild(document.createTextNode('已把请求发给 GitHub，等待新运行出现…'));
+            setStatus('running', '已触发', f2);
+          }
+        }
+      }).catch(function (err) {
+        if (!polling) return;
+        if (err && err.status === 401) {
+          stopPolling();
+          setBusy(false);
+          setStatus('error', 'Token 无效或已过期', el('span', '', err.message));
+          return;
+        }
+        // 网络抖动：保持原状态，下一轮再试
+      }).then(function () {
+        if (polling) pollTimer = setTimeout(tick, POLL_MS);
+      });
+    }
+
+    tick();
+  }
+
+  function triggerDigest(chat, name) {
+    if (busy || polling) return;
+    if (!token) {
+      openTokenModal();
+      setStatus('error', '先设置 Token', el('span', '', '点右上角「Token 设置」，按引导粘一次只限这个仓库的 Token。'));
+      return;
+    }
+    setBusy(true);
+    var label = name || chat || '全部群';
+    var f = document.createElement('span');
+    f.appendChild(el('span', 'spinner'));
+    f.appendChild(document.createTextNode('正在触发「' + label + '」…'));
+    setStatus('running', '已触发', f);
+
+    // 先记下已有运行，触发后把新的那条认出来
+    fetchRecentRuns().then(function (knownRuns) {
+      var knownIds = {};
+      for (var i = 0; i < knownRuns.length; i++) knownIds[knownRuns[i].id] = true;
+      return apiFetch('/repos/' + OWNER + '/' + REPO + '/actions/workflows/' + WORKFLOW + '/dispatches', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ref: 'main', inputs: { chat: chat } })
+      }).then(function () {
+        var triggerTime = Date.now();
+        var f2 = document.createElement('span');
+        f2.appendChild(el('span', 'spinner'));
+        f2.appendChild(document.createTextNode('已把请求发给 GitHub，等待新运行出现…'));
+        setStatus('running', '已触发', f2);
+        beginPolling(knownIds, label, triggerTime);
+      });
+    }).catch(function (err) {
+      stopPolling();
+      setBusy(false);
+      if (err && err.status === 401) {
+        setStatus('error', 'Token 无效或已过期', el('span', '', err.message));
+      } else {
+        setStatus('error', '触发失败', el('span', '', err && err.message ? err.message : '网络错误，请稍后重试'));
+      }
+    });
+  }
+
+  // ---------- Token modal ----------
+  function openTokenModal() {
+    $('tokenModal').hidden = false;
+    $('tokenMsg').textContent = '';
+    $('tokenMsg').className = 'token-msg';
+    $('tokenInput').value = '';
+    setTimeout(function () { try { $('tokenInput').focus(); } catch (e) {} }, 60);
+  }
+  function closeTokenModal() {
+    $('tokenModal').hidden = true;
+  }
+
+  function validateAndSaveToken() {
+    var input = $('tokenInput').value.trim();
+    var msg = $('tokenMsg');
+    var useToken = input || token;
+    if (!useToken) {
+      msg.className = 'token-msg err';
+      msg.textContent = '请先粘贴 Token。';
+      return;
+    }
+    var btn = $('tokenSave');
+    btn.disabled = true;
+    msg.className = 'token-msg';
+    msg.textContent = '正在向 GitHub 验证 Token…';
+    var oldToken = token;
+    token = useToken;
+    apiFetch('/repos/' + OWNER + '/' + REPO + '/actions/workflows/' + WORKFLOW + '/runs?per_page=1')
+      .then(function () {
+        lsSet(LS_TOKEN, useToken);
+        token = useToken;
+        renderTokenState();
+        msg.className = 'token-msg ok';
+        msg.textContent = 'Token 有效，已保存在本机浏览器。现在点群就能直接总结了。';
+        btn.disabled = false;
+        $('tokenInput').value = '';
+        refreshRunsQuietly();
+        setTimeout(closeTokenModal, 900);
+      })
+      .catch(function (err) {
+        token = oldToken;
+        btn.disabled = false;
+        msg.className = 'token-msg err';
+        msg.textContent = err && err.message ? err.message : '验证失败，请检查网络后重试。';
+      });
+  }
+
+  // ---------- Init ----------
+  function init() {
+    loadToken();
+    loadCustomGroups();
+    renderGroups();
+
+    $('tokenBtn').addEventListener('click', openTokenModal);
+    $('bannerSetup').addEventListener('click', openTokenModal);
+    $('tokenModalClose').addEventListener('click', closeTokenModal);
+    $('tokenModal').addEventListener('click', function (ev) { if (ev.target === $('tokenModal')) closeTokenModal(); });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('tokenModal').hidden) closeTokenModal(); });
+
+    $('tokenToggle').addEventListener('click', function () {
+      var inp = $('tokenInput');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+      $('tokenToggle').textContent = inp.type === 'password' ? '👁' : '🙈';
+    });
+    $('tokenSave').addEventListener('click', validateAndSaveToken);
+    $('tokenClear').addEventListener('click', function () {
+      token = '';
+      lsDel(LS_TOKEN);
+      renderTokenState();
+      renderRuns([]);
+      $('tokenMsg').className = 'token-msg';
+      $('tokenMsg').textContent = '已清除本机保存的 Token。';
+      setStatus('idle', '待命中', el('span', '', '选择一个群组，就会触发 GitHub Actions 立刻总结该群未读。'));
+    });
+
+    $('allBtn').addEventListener('click', function () { triggerDigest('', '全部群'); });
+
+    $('addGroupForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var name = $('groupNameInput').value.trim();
+      var res = normalizeChat($('groupChatInput').value);
+      var errEl = $('addGroupError');
+      if (res.error) { errEl.textContent = res.error; return; }
+      var chat = res.chat;
+      var dup = PRESET_GROUPS.concat(customGroups).some(function (g) { return g.chat.toLowerCase() === chat.toLowerCase(); });
+      if (dup) { errEl.textContent = '这个群已经在列表里了。'; return; }
+      errEl.textContent = '';
+      customGroups.push({
+        id: 'custom-' + Date.now().toString(36),
+        name: name || chat,
+        chat: chat,
+        short: '',
+        preset: false
+      });
+      saveCustomGroups();
+      $('groupNameInput').value = '';
+      $('groupChatInput').value = '';
+      renderGroups();
+      $('addGroupDetails').open = false;
+    });
+
+    if (token) {
+      // 页面打开时拉一次最近运行；Token 失效只提示，不弹窗
+      fetchRecentRuns().catch(function (err) {
+        if (err && (err.status === 401 || err.status === 403)) {
+          setStatus('error', 'Token 需要更新', el('span', '', err.message));
+        }
+      });
+    } else {
+      renderRuns([]);
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
